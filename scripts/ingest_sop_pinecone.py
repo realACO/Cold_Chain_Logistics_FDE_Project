@@ -11,6 +11,7 @@ from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_pinecone import PineconeVectorStore
 from langchain_text_splitters import MarkdownHeaderTextSplitter, RecursiveCharacterTextSplitter
 from langchain_core.documents import Document
+from langchain_google_genai import GoogleGenerativeAIEmbeddings
 
 os.environ["HF_HUB_DISABLE_SYMLINKS_WARNING"] = "true"
 
@@ -42,14 +43,29 @@ if HASH_CACHE_FILE.exists():
         hash_cache = {}
 
 
-EMBEDDINGS_MODEL_SETTING= os.getenv("EMBEDDINGS_MODEL_SETTING", "LOCAL").strip().upper()
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY")
 
-local_model_target= os.getenv("Local_Embeddings_Model", "BAAI/bge-m3").strip()
-print(f"Mode: Local Fallback Settings Activated. Launching [{local_model_target}]")
-from langchain_huggingface import HuggingFaceEmbeddings
-embeddings = HuggingFaceEmbeddings(model_name=local_model_target, model_kwargs={"device": "cuda"})
-INDEX_NAME="fde-sop-index-local"
-TARGET_DIMENSION=1024
+if GOOGLE_API_KEY:
+    print("Google API key found. Using Gemini Embeddings.")
+    embeddings = GoogleGenerativeAIEmbeddings(
+        model="models/gemini-embedding-001",
+        google_api_key=GOOGLE_API_KEY
+    )
+    INDEX_NAME = "fde-sop-index-google"
+    TARGET_DIMENSION = 3072
+
+else:
+    print("Google API key not found. Falling back to Local Embeddings.")
+
+    local_model_target = os.getenv(
+        "Local_Embeddings_Model", "BAAI/bge-m3"
+    ).strip()
+    embeddings = HuggingFaceEmbeddings(
+        model_name=local_model_target,
+        model_kwargs={"device": "cuda"}
+    )
+    INDEX_NAME = "fde-sop-index-local"
+    TARGET_DIMENSION = 1024
 
 print(f"Connecting to pinecone index Taregt: [{INDEX_NAME}]")
 pc=Pinecone(api_key=PINECONE_API_KEY)
